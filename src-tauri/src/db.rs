@@ -36,4 +36,33 @@ impl AppDatabase {
             conn: Mutex::new(conn),
         })
     }
+
+    /// Switches the underlying connection to a different database file.
+    /// Used when the user selects or creates a different project.
+    pub fn switch(&self, db_path: &PathBuf) -> Result<(), String> {
+        if let Some(parent) = db_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                format!("Failed to create database directory: {}", e)
+            })?;
+        }
+
+        let new_conn = Connection::open(db_path).map_err(|e| {
+            format!("Failed to open SQLite database at {:?}: {}", db_path, e)
+        })?;
+
+        new_conn
+            .execute_batch("PRAGMA journal_mode=WAL;")
+            .map_err(|e| format!("Failed to set WAL mode: {}", e))?;
+
+        new_conn
+            .execute_batch("PRAGMA foreign_keys=ON;")
+            .map_err(|e| format!("Failed to enable foreign keys: {}", e))?;
+
+        let mut guard = self
+            .conn
+            .lock()
+            .map_err(|e| format!("Database lock error: {}", e))?;
+        *guard = new_conn;
+        Ok(())
+    }
 }

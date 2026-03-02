@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Moon, Sun, Hotel, LayoutDashboard, BookOpen, Settings, FileBarChart } from "lucide-react";
+import { Moon, Sun, Hotel, LayoutDashboard, BookOpen, Settings, FileBarChart, FolderOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type AppPage = "dashboard" | "ledger" | "pnl" | "settings";
@@ -8,6 +8,8 @@ interface AppShellProps {
   currentPage: AppPage;
   onNavigate: (page: AppPage) => void;
   children: React.ReactNode;
+  projectName?: string;
+  onSwitchProject?: () => void;
 }
 
 const NAV_ITEMS: { page: AppPage; label: string; icon: typeof Hotel }[] = [
@@ -17,7 +19,7 @@ const NAV_ITEMS: { page: AppPage; label: string; icon: typeof Hotel }[] = [
   { page: "settings", label: "Settings", icon: Settings },
 ];
 
-export function AppShell({ currentPage, onNavigate, children }: AppShellProps) {
+export function AppShell({ currentPage, onNavigate, children, projectName, onSwitchProject }: AppShellProps) {
   const [dark, setDark] = useState(() => {
     if (typeof window !== "undefined") {
       return document.documentElement.classList.contains("dark");
@@ -56,6 +58,14 @@ export function AppShell({ currentPage, onNavigate, children }: AppShellProps) {
               <span className="text-lg font-semibold tracking-tight">
                 Budget Handler
               </span>
+              {projectName && (
+                <>
+                  <span className="text-[var(--color-muted-foreground)]">/</span>
+                  <span className="text-sm font-medium text-[var(--color-muted-foreground)]">
+                    {projectName}
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Navigation */}
@@ -77,13 +87,24 @@ export function AppShell({ currentPage, onNavigate, children }: AppShellProps) {
               ))}
             </nav>
           </div>
-          <button
-            onClick={toggleDark}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius)] text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-foreground)]"
-            aria-label="Toggle dark mode"
-          >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <div className="flex items-center gap-2">
+            {onSwitchProject && (
+              <button
+                onClick={onSwitchProject}
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-foreground)]"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                Switch Project
+              </button>
+            )}
+            <button
+              onClick={toggleDark}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius)] text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-foreground)]"
+              aria-label="Toggle dark mode"
+            >
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </header>
 

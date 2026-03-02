@@ -1170,6 +1170,212 @@ pub fn get_db_path(app: tauri::AppHandle) -> Result<String, String> {
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
-    let db_path = base.join("budget_handler.db");
+    let db_path = base.join("projects");
     Ok(db_path.to_string_lossy().to_string())
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  PROJECT MANAGEMENT
+// ═══════════════════════════════════════════════════════════════════
+
+/// Lists all project names (stem of each .db file in the projects directory).
+#[tauri::command]
+pub fn list_projects(app: tauri::AppHandle) -> Result<Vec<String>, String> {
+    use tauri::Manager;
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let proj_dir = base.join("projects");
+
+    if !proj_dir.exists() {
+        return Ok(vec![]);
+    }
+
+    let mut names = Vec::new();
+    let entries = std::fs::read_dir(&proj_dir)
+        .map_err(|e| format!("Failed to read projects directory: {}", e))?;
+
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("Dir entry error: {}", e))?;
+        let path = entry.path();
+        if path.extension().map(|e| e == "db").unwrap_or(false) {
+            if let Some(stem) = path.file_stem() {
+                let name = stem.to_string_lossy().to_string();
+                if name != "__temp__" {
+                    names.push(name);
+                }
+            }
+        }
+    }
+
+    names.sort();
+    Ok(names)
+}
+
+/// Creates a new project (database file) and switches to it.
+#[tauri::command]
+pub fn create_project(
+    app: tauri::AppHandle,
+    db: State<'_, AppDatabase>,
+    name: String,
+) -> Result<(), String> {
+    use tauri::Manager;
+
+    let trimmed = name.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("Project name cannot be empty".to_string());
+    }
+
+    // Validate name (alphanumeric, spaces, hyphens, underscores only)
+    if !trimmed.chars().all(|c| c.is_alphanumeric() || c == ' ' || c == '-' || c == '_') {
+        return Err("Project name can only contain letters, numbers, spaces, hyphens, and underscores".to_string());
+    }
+
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let proj_dir = base.join("projects");
+    std::fs::create_dir_all(&proj_dir)
+        .map_err(|e| format!("Failed to create projects dir: {}", e))?;
+
+    let db_path = proj_dir.join(format!("{}.db", trimmed));
+
+    if db_path.exists() {
+        return Err(format!("A project named '{}' already exists", trimmed));
+    }
+
+    // Switch to the new database
+    db.switch(&db_path)?;
+
+    // Initialize schema + seed
+    {
+        let conn = db.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        crate::schema::initialize_schema(&conn)?;
+        crate::schema::seed_default_categories(&conn)?;
+    }
+
+    // Save as last-used project
+    let _ = std::fs::write(base.join("last_project.txt"), &trimmed);
+
+    Ok(())
+}
+
+/// Switches to an existing project.
+#[tauri::command]
+pub fn switch_project(
+    app: tauri::AppHandle,
+    db: State<'_, AppDatabase>,
+    name: String,
+) -> Result<(), String> {
+    use tauri::Manager;
+
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+    let db_path = base.join("projects").join(format!("{}.db", name));
+
+    if !db_path.exists() {
+        return Err(format!("Project '{}' does not exist", name));
+    }
+
+    db.switch(&db_path)?;
+
+    // Run schema migrations (in case of upgrades)
+    {
+        let conn = db.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        crate::schema::initialize_schema(&conn)?;
+    }
+
+    let _ = std::fs::write(base.join("last_project.txt"), &name);
+
+    Ok(())
+}
+
+/// Deletes a project database file. Cannot delete the currently active project.
+#[tauri::command]
+pub fn delete_project(
+    app: tauri::AppHandle,
+    name: String,
+) -> Result<(), String> {
+    use tauri::Manager;
+
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+
+    // Check if it's the current project
+    let last_project = std::fs::read_to_string(base.join("last_project.txt"))
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+
+    if last_project == name {
+        return Err("Cannot delete the currently active project. Switch to another project first.".to_string());
+    }
+
+    let db_path = base.join("projects").join(format!("{}.db", name));
+    if !db_path.exists() {
+        return Err(format!("Project '{}' does not exist", name));
+    }
+
+    std::fs::remove_file(&db_path)
+        .map_err(|e| format!("Failed to delete project: {}", e))?;
+
+    // Also remove WAL/SHM files if they exist
+    let _ = std::fs::remove_file(db_path.with_extension("db-wal"));
+    let _ = std::fs::remove_file(db_path.with_extension("db-shm"));
+
+    Ok(())
+}
+
+/// Returns the name of the currently active project, or null if none.
+#[tauri::command]
+pub fn get_current_project(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri::Manager;
+
+    let base = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))?;
+
+    let last = std::fs::read_to_string(base.join("last_project.txt"))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    // Verify the db file still exists
+    if let Some(ref name) = last {
+        let db_path = base.join("projects").join(format!("{}.db", name));
+        if !db_path.exists() {
+            return Ok(None);
+        }
+    }
+
+    Ok(last)
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  CLEAR ALL TRANSACTIONS
+// ═══════════════════════════════════════════════════════════════════
+
+/// Deletes ALL transactions from the current database. Irreversible.
+#[tauri::command]
+pub fn clear_all_transactions(db: State<'_, AppDatabase>) -> Result<i64, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|e| format!("Database lock error: {}", e))?;
+
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM transactions", [], |row| row.get(0))
+        .map_err(|e| format!("Failed to count transactions: {}", e))?;
+
+    conn.execute("DELETE FROM transactions", [])
+        .map_err(|e| format!("Failed to clear transactions: {}", e))?;
+
+    Ok(count)
 }

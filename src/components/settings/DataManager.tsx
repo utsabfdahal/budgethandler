@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Download,
   Upload,
@@ -10,6 +11,8 @@ import {
   FolderOpen,
   FileSpreadsheet,
   Loader2,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 
 function downloadBlob(content: string, filename: string, mimeType: string) {
@@ -27,6 +30,9 @@ export function DataManager() {
   const loadProjectRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [clearInput, setClearInput] = useState("");
 
   // ── Export Transactions CSV ──
   const exportCsv = useCallback(async () => {
@@ -236,6 +242,105 @@ export function DataManager() {
               )}
               {importing ? "Loading…" : "Choose .db File"}
             </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ── Danger Zone ── */}
+      <div className="mt-6">
+        <Card className="border-[var(--color-destructive)]/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm text-[var(--color-destructive)]">
+              <AlertTriangle className="h-4 w-4" />
+              Danger Zone
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {!showClearConfirm && (
+              <>
+                <p className="text-xs text-[var(--color-muted-foreground)]">
+                  Permanently delete all transactions and recurring transactions
+                  from the current project. This action cannot be undone.
+                </p>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="w-full"
+                  onClick={() => setShowClearConfirm(true)}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Clear All Transactions
+                </Button>
+              </>
+            )}
+
+            {showClearConfirm && (
+              <div className="space-y-3 rounded-[var(--radius)] border border-[var(--color-destructive)]/40 bg-[var(--color-destructive)]/5 p-4">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-destructive)]" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[var(--color-destructive)]">
+                      Are you absolutely sure?
+                    </p>
+                    <p className="text-xs text-[var(--color-muted-foreground)]">
+                      This will permanently delete <strong>all transactions</strong> and{" "}
+                      <strong>all recurring transactions</strong> from this project. Categories
+                      and budgets will be kept. This cannot be undone.
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-medium">
+                    Type <strong>DELETE</strong> to confirm:
+                  </p>
+                  <Input
+                    value={clearInput}
+                    onChange={(e) => setClearInput(e.target.value)}
+                    placeholder="DELETE"
+                    className="font-mono"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="flex-1"
+                    disabled={clearInput !== "DELETE" || clearing}
+                    onClick={async () => {
+                      setClearing(true);
+                      try {
+                        await invoke("clear_all_transactions");
+                        toast.success("All transactions have been cleared.");
+                      } catch (err) {
+                        toast.error(typeof err === "string" ? err : String(err));
+                      } finally {
+                        setClearing(false);
+                        setShowClearConfirm(false);
+                        setClearInput("");
+                      }
+                    }}
+                  >
+                    {clearing ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="mr-2 h-4 w-4" />
+                    )}
+                    {clearing ? "Clearing…" : "Yes, Clear Everything"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => {
+                      setShowClearConfirm(false);
+                      setClearInput("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

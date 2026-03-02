@@ -7,14 +7,38 @@ use db::AppDatabase;
 use std::path::PathBuf;
 use tauri::Manager;
 
-/// Resolves the SQLite database path inside the OS-appropriate app data directory.
-/// Falls back to a local path if the Tauri resolver is unavailable.
-fn resolve_db_path(app: &tauri::App) -> PathBuf {
+/// Returns the directory where project .db files are stored.
+fn projects_dir(app: &tauri::App) -> PathBuf {
     let base = app
         .path()
         .app_data_dir()
         .unwrap_or_else(|_| PathBuf::from("."));
-    base.join("budget_handler.db")
+    base.join("projects")
+}
+
+/// Resolves the path for a given project name.
+fn project_db_path(app: &tauri::App, name: &str) -> PathBuf {
+    projects_dir(app).join(format!("{}.db", name))
+}
+
+/// Returns the "last used" project name, or None if no config exists.
+fn read_last_project(app: &tauri::App) -> Option<String> {
+    let config_path = app
+        .path()
+        .app_data_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("last_project.txt");
+    std::fs::read_to_string(config_path).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// Saves the current project name so it auto-opens next time.
+fn write_last_project(app: &tauri::AppHandle, name: &str) {
+    let config_path = app
+        .path()
+        .app_data_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("last_project.txt");
+    let _ = std::fs::write(config_path, name);
 }
 
 /// A simple health-check command the frontend can call to verify the
@@ -42,17 +66,37 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            // 1. Resolve the database file path
-            let db_path = resolve_db_path(app);
-            log::info!("Database path: {:?}", db_path);
+            // 1. Ensure the projects directory exists
+            let proj_dir = projects_dir(app);
+            std::fs::create_dir_all(&proj_dir).map_err(|e| {
+                Box::<dyn std::error::Error>::from(format!(
+                    "Failed to create projects directory: {}",
+                    e
+                ))
+            })?;
 
-            // 2. Open the database connection (Rule 3: managed state)
+            // 2. Determine which project to open
+            //    - If a last_project.txt exists and that .db exists, use it
+            //    - Otherwise open a temporary in-memory placeholder
+            //      (the frontend will prompt the user to create/select a project)
+            let last = read_last_project(app);
+            let db_path = match &last {
+                Some(name) => {
+                    let p = proj_dir.join(format!("{}.db", name));
+                    if p.exists() { p } else { proj_dir.join("__temp__.db") }
+                }
+                None => proj_dir.join("__temp__.db"),
+            };
+
+            log::info!("Opening database: {:?}", db_path);
+
+            // 3. Open the database connection (Rule 3: managed state)
             let database = AppDatabase::open(&db_path).map_err(|e| {
                 log::error!("DB open failed: {}", e);
                 Box::<dyn std::error::Error>::from(e)
             })?;
 
-            // 3. Run schema migrations
+            // 4. Run schema migrations
             {
                 let conn = database
                     .conn
@@ -68,7 +112,7 @@ pub fn run() {
                 })?;
             }
 
-            // 4. Hand the database to Tauri's managed state
+            // 5. Hand the database to Tauri's managed state
             app.manage(database);
 
             log::info!("Budget Handler backend initialised successfully");
@@ -110,6 +154,14 @@ pub fn run() {
             commands::save_project,
             commands::load_project,
             commands::get_db_path,
+            // Project Management
+            commands::list_projects,
+            commands::create_project,
+            commands::switch_project,
+            commands::delete_project,
+            commands::get_current_project,
+            // Data Management
+            commands::clear_all_transactions,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

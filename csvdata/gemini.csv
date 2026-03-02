@@ -1,0 +1,21 @@
+Date,Type,Category,Amount,Description,Notes
+2025-08-14,Income,Room Revenue,1450.50,Guest stay Room 204,Booking ref #8472
+2025-03-22,Expense,Utilities,245.00,Electricity bill,Paid via bank transfer
+2025-11-05,Expense,Kitchen,840.25,Produce delivery,Weekly restock
+2025-01-19,Income,Food & Beverage,320.00,Dinner service,Table 12
+2025-06-30,Expense,Staff Wages,4500.00,June Payroll,Includes overtime
+2025-09-12,Expense,Laundry,150.75,Linens cleaning,Outsourced to QuickWash
+2025-02-14,Income,Events,2500.00,Valentine's Banquet,Deposit received
+2025-07-21,Expense,Maintenance,350.00,Plumbing repair,Fixed leak in lobby
+2025-10-08,Expense,Bar,560.50,Liquor restock,Supplier: BevCo
+2025-04-11,Income,MeterBills,120.00,Sub-meter charge,Tenant chargeback
+2025-12-01,Expense,Marketing,600.00,Social media ads,Holiday campaign
+2025-05-18,Income,Room Revenue,890.00,Guest stay Room 101,Walk-in
+2025-08-25,Expense,Supplies,95.20,Office stationery,Printer ink and paper
+2025-01-05,Expense,Other Expense,45.00,Software subscription,Monthly fee
+2025-11-20,Income,Other Income,150.00,Vending machine,Monthly collection
+2025-03-15,Expense,Kitchen,420.10,Meat delivery,Supplier: PrimeCuts
+2025-09-02,Income,Events,4000.00,Corporate retreat,Final payment
+2025-06-10,Expense,Bar,210.00,Craft beer kegs,Local brewery
+2025-12-22,Expense,Utilities,180.50,Water bill,Q4 bill
+2025-07-04,Income,Food & Beverage,950.00,Holiday special service,Full house
