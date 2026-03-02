@@ -48,3 +48,27 @@ Please break down the development process into logical steps.
 2. Write the Rust backend code to initialize the SQLite database and create the tables.
 3. Write the Rust Tauri commands (CRUD operations) that the frontend will call.
 4. Provide the React component code for the Dashboard and the Recharts visualization.
+
+### 6. Strict Development Rules for Copilot
+
+**Rule 1: The Tauri IPC Boundary**
+* NEVER use Node.js built-in modules (`fs`, `path`, `os`) in the React frontend. This is a Tauri app, not Electron.
+* All system-level operations and database queries MUST be handled in Rust.
+* The frontend must ONLY communicate with the backend using Tauri's IPC: `import { invoke } from '@tauri-apps/api/core';`
+
+**Rule 2: Rust Error Handling (No Panics)**
+* NEVER use `.unwrap()` or `.expect()` in the Rust backend code. A panic in Rust will crash the entire desktop application.
+* Always return a `Result<T, String>` or use a custom error type from your Tauri commands.
+* Map database errors (e.g., from `rusqlite`) to readable string messages so the React frontend can catch them and display a user-friendly Toast notification.
+
+**Rule 3: State Management in Rust**
+* Use Tauri's managed state (`tauri::State`) to hold the SQLite database connection pool. Do not open and close the database connection on every single IPC call.
+
+**Rule 4: React Modularity & Performance**
+* Do not write massive, monolithic React components. 
+* Separate concerns strictly: place graph logic in a `components/charts` folder, data entry forms in `components/forms`, and reusable UI pieces in `components/ui`.
+* Use custom React hooks (e.g., `useTransactions()`) to encapsulate the `invoke` calls to the Rust backend, keeping the UI components clean.
+
+**Rule 5: Step-by-Step Execution**
+* Do not attempt to write or refactor the entire application in a single response.
+* Implement one module at a time. Provide the Rust backend logic first, wait for confirmation that it compiles, and then provide the connected React frontend component.

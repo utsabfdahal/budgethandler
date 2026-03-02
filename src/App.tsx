@@ -3,6 +3,7 @@ import { Toaster } from "sonner";
 import { AppShell, type AppPage } from "@/components/layout/AppShell";
 import { Dashboard } from "@/components/Dashboard";
 import { Ledger } from "@/components/Ledger";
+import { ProfitLoss } from "@/components/ProfitLoss";
 import { Settings } from "@/components/Settings";
 
 function App() {
@@ -13,6 +14,7 @@ function App() {
       <AppShell currentPage={page} onNavigate={setPage}>
         {page === "dashboard" && <Dashboard />}
         {page === "ledger" && <Ledger />}
+        {page === "pnl" && <ProfitLoss />}
         {page === "settings" && <Settings />}
       </AppShell>
       <Toaster

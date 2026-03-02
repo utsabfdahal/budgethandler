@@ -16,6 +16,7 @@ export interface TransactionRow {
   category_name: string;
   amount: number;
   description: string;
+  notes: string;
   created_at: string;
 }
 
@@ -46,6 +47,38 @@ export interface CategorySummary {
   category_id: number;
   category_name: string;
   total_amount: number;
+}
+
+// ── Recurring Transaction ─────────────────────────────────────
+
+export interface RecurringTransaction {
+  id: number;
+  type: "Income" | "Expense";
+  category_id: number;
+  category_name: string;
+  amount: number;
+  description: string;
+  notes: string;
+  frequency: "daily" | "weekly" | "monthly" | "yearly";
+  next_date: string;
+  active: boolean;
+}
+
+// ── Profit & Loss ─────────────────────────────────────────────
+
+export interface PnlLineItem {
+  category_name: string;
+  total_amount: number;
+}
+
+export interface ProfitAndLoss {
+  start_date: string;
+  end_date: string;
+  income_items: PnlLineItem[];
+  expense_items: PnlLineItem[];
+  total_income: number;
+  total_expense: number;
+  net_profit: number;
 }
 
 // ── Period filter ─────────────────────────────────────────────

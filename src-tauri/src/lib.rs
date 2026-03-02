@@ -84,14 +84,32 @@ pub fn run() {
             commands::delete_category,
             // Transactions
             commands::add_transaction,
+            commands::update_transaction,
             commands::get_transactions,
             commands::delete_transaction,
+            // Recurring Transactions
+            commands::get_recurring_transactions,
+            commands::add_recurring_transaction,
+            commands::delete_recurring_transaction,
+            commands::toggle_recurring_transaction,
+            commands::process_recurring_transactions,
             // Budgets
             commands::upsert_budget,
             commands::get_budgets,
             // Dashboard / Analytics
             commands::get_dashboard_summary,
             commands::get_category_summary,
+            // Profit & Loss
+            commands::get_profit_and_loss,
+            // Export
+            commands::export_transactions_csv,
+            commands::export_pnl_csv,
+            // Import
+            commands::import_transactions_csv,
+            // Project Save / Load
+            commands::save_project,
+            commands::load_project,
+            commands::get_db_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

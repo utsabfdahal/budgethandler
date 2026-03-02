@@ -23,6 +23,7 @@ pub fn initialize_schema(conn: &Connection) -> Result<(), String> {
             category_id INTEGER NOT NULL,
             amount      REAL    NOT NULL CHECK(amount >= 0),
             description TEXT    NOT NULL DEFAULT '',
+            notes       TEXT    NOT NULL DEFAULT '',
             created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
             FOREIGN KEY (category_id) REFERENCES categories(id)
                 ON DELETE RESTRICT
@@ -39,10 +40,32 @@ pub fn initialize_schema(conn: &Connection) -> Result<(), String> {
             UNIQUE(category_id, month, year)                      -- one budget per category per month
         );
 
+        -- Recurring transaction templates
+        CREATE TABLE IF NOT EXISTS recurring_transactions (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            type            TEXT    NOT NULL CHECK(type IN ('Income', 'Expense')),
+            category_id     INTEGER NOT NULL,
+            amount          REAL    NOT NULL CHECK(amount >= 0),
+            description     TEXT    NOT NULL DEFAULT '',
+            notes           TEXT    NOT NULL DEFAULT '',
+            frequency       TEXT    NOT NULL CHECK(frequency IN ('daily', 'weekly', 'monthly', 'yearly')),
+            next_date       TEXT    NOT NULL,                      -- ISO-8601
+            active          INTEGER NOT NULL DEFAULT 1,
+            created_at      TEXT    NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (category_id) REFERENCES categories(id)
+                ON DELETE RESTRICT
+        );
+
         COMMIT;
         ",
     )
-    .map_err(|e| format!("Failed to initialize database schema: {}", e))
+    .map_err(|e| format!("Failed to initialize database schema: {}", e))?;
+
+    // ── Incremental migrations (safe to re-run) ────────────────
+    // Add `notes` column if it doesn't already exist (for users upgrading)
+    let _ = conn.execute_batch("ALTER TABLE transactions ADD COLUMN notes TEXT NOT NULL DEFAULT '';");
+
+    Ok(())
 }
 
 /// Seeds a minimal set of default categories so the app is usable

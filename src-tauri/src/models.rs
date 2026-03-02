@@ -28,6 +28,7 @@ pub struct Transaction {
     pub category_id: i64,
     pub amount: f64,
     pub description: String,
+    pub notes: String,
     pub created_at: String,
 }
 
@@ -42,6 +43,7 @@ pub struct TransactionRow {
     pub category_name: String,
     pub amount: f64,
     pub description: String,
+    pub notes: String,
     pub created_at: String,
 }
 
@@ -53,6 +55,7 @@ pub struct NewTransaction {
     pub category_id: i64,
     pub amount: f64,
     pub description: String,
+    pub notes: String,
 }
 
 // ── Budget ──────────────────────────────────────────────────────
@@ -85,6 +88,23 @@ pub struct NewBudget {
     pub year: i32,
 }
 
+// ── Recurring Transaction ───────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecurringTransaction {
+    pub id: i64,
+    #[serde(rename = "type")]
+    pub tx_type: String,
+    pub category_id: i64,
+    pub category_name: String,
+    pub amount: f64,
+    pub description: String,
+    pub notes: String,
+    pub frequency: String,
+    pub next_date: String,
+    pub active: bool,
+}
+
 // ── Dashboard DTOs ──────────────────────────────────────────────
 
 /// Top-level summary for the dashboard metric cards.
@@ -102,4 +122,23 @@ pub struct CategorySummary {
     pub category_id: i64,
     pub category_name: String,
     pub total_amount: f64,
+}
+
+/// A single line item in a Profit & Loss statement.
+#[derive(Debug, Clone, Serialize)]
+pub struct PnlLineItem {
+    pub category_name: String,
+    pub total_amount: f64,
+}
+
+/// Full P&L statement DTO.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProfitAndLoss {
+    pub start_date: String,
+    pub end_date: String,
+    pub income_items: Vec<PnlLineItem>,
+    pub expense_items: Vec<PnlLineItem>,
+    pub total_income: f64,
+    pub total_expense: f64,
+    pub net_profit: f64,
 }

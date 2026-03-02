@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Moon, Sun, Hotel, LayoutDashboard, BookOpen, Settings } from "lucide-react";
+import { Moon, Sun, Hotel, LayoutDashboard, BookOpen, Settings, FileBarChart } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type AppPage = "dashboard" | "ledger" | "settings";
+export type AppPage = "dashboard" | "ledger" | "pnl" | "settings";
 
 interface AppShellProps {
   currentPage: AppPage;
@@ -13,6 +13,7 @@ interface AppShellProps {
 const NAV_ITEMS: { page: AppPage; label: string; icon: typeof Hotel }[] = [
   { page: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { page: "ledger", label: "Ledger", icon: BookOpen },
+  { page: "pnl", label: "P&L", icon: FileBarChart },
   { page: "settings", label: "Settings", icon: Settings },
 ];
 
